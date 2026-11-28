@@ -136,6 +136,23 @@ describe('useAppUpdateStore', () => {
     });
   });
 
+  it('a manual check inside Flatpak says Flatpak delivers updates', async () => {
+    checkAppUpdate.mockResolvedValue({ kind: 'skipped', reason: 'flatpak' });
+    await checkNow();
+    expect(useAppUpdateStore.getState()).toMatchObject({
+      phase: 'error',
+      promptVisible: true,
+      errorCode: 'flatpak-managed',
+    });
+    expect(useAppUpdateStore.getState().error).toContain('flatpak update');
+  });
+
+  it('an auto-check inside Flatpak stays quiet', async () => {
+    checkAppUpdate.mockResolvedValue({ kind: 'skipped', reason: 'flatpak' });
+    await startAutoCheck();
+    expect(useAppUpdateStore.getState()).toMatchObject({ phase: 'idle', promptVisible: false });
+  });
+
   it('auto transport errors stay in Tools without a modal', async () => {
     checkAppUpdate.mockRejectedValue(new AppUpdateError('Manifest fetch failed: HTTP 502', 'http-manifest', 502));
     await startAutoCheck();

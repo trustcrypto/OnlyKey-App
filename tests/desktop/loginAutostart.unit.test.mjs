@@ -186,6 +186,7 @@ describe('login autostart plans', () => {
         platform: 'linux',
         execPath: path.join(home, 'opt', 'nw'),
         homedir: home,
+        env: {},
         fs,
       });
       const result = await auto.repair();
@@ -200,6 +201,34 @@ describe('login autostart plans', () => {
       const held = await auto.repair();
       expect(held.enabled).toBe(false);
       expect(fs.readFileSync(path.join(legacy, 'OnlyKey.desktop'), 'utf8')).toContain('Hidden=true');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('inside Flatpak, autostart runs the app through flatpak run on the host', async () => {
+    const home = tempHome();
+    try {
+      const env = { FLATPAK_ID: 'to.crp.OnlyKey' };
+      expect(autostart.linuxExecCommand('/app/lib/OnlyKey/nw', () => true, env)).toBe(
+        'flatpak run to.crp.OnlyKey --hidden --onlykey-autostart'
+      );
+      // An id that would break the Exec line falls back to the plain command.
+      expect(
+        autostart.linuxExecCommand('/app/lib/OnlyKey/nw', () => false, { FLATPAK_ID: 'x; rm -rf ~' })
+      ).not.toContain('flatpak run');
+
+      const auto = autostart.createLoginAutostart({
+        platform: 'linux',
+        execPath: '/app/lib/OnlyKey/nw',
+        homedir: home,
+        env,
+        fs,
+      });
+      await auto.enable();
+      const text = fs.readFileSync(path.join(home, '.config', 'autostart', 'OnlyKey.desktop'), 'utf8');
+      expect(text).toContain('Exec=flatpak run to.crp.OnlyKey --hidden --onlykey-autostart');
+      expect(await auto.isEnabled()).toBe(true);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }

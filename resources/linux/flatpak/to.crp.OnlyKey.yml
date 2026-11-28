@@ -1,0 +1,58 @@
+# flatpak-builder manifest for the OnlyKey App.
+#
+# Not used from this folder directly: `npm run release:flatpak` stages the
+# NW.js runtime + app into tmp/release/flatpak/app, copies this manifest and
+# its sibling files next to it, and builds there. See scripts/release.mjs.
+app-id: to.crp.OnlyKey
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+# Electron2.BaseApp brings zypak, which lets Chromium (and so NW.js) keep its
+# sandbox inside Flatpak instead of running with --no-sandbox.
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+command: onlykey
+separate-locales: false
+finish-args:
+  - --share=ipc
+  # NW.js picks Wayland on its own when the session is Wayland, and exits if
+  # the socket is missing. X11 is only granted where there is no Wayland.
+  - --socket=wayland
+  - --socket=fallback-x11
+  # OnlyKey is opened as raw HID (/dev/hidraw*). Flatpak has no narrower
+  # permission for hidraw; the host still needs 49-onlykey.rules.
+  - --device=all
+  # App update check, firmware download.
+  - --share=network
+  # Tray icon (StatusNotifierItem).
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Backup / restore / firmware files are picked with the file chooser from
+  # anywhere in home.
+  - --filesystem=home
+  # "Open at login" writes ~/.config/autostart/OnlyKey.desktop on the host.
+  - --filesystem=xdg-config/autostart:create
+modules:
+  - name: onlykey
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: app
+        dest: app
+      - type: file
+        path: onlykey
+      - type: file
+        path: to.crp.OnlyKey.desktop
+      - type: file
+        path: to.crp.OnlyKey.metainfo.xml
+      - type: file
+        path: icon.png
+      - type: file
+        path: 49-onlykey.rules
+    build-commands:
+      - mkdir -p /app/lib
+      - cp -a app /app/lib/OnlyKey
+      - install -Dm755 onlykey /app/bin/onlykey
+      - install -Dm644 to.crp.OnlyKey.desktop /app/share/applications/to.crp.OnlyKey.desktop
+      - install -Dm644 to.crp.OnlyKey.metainfo.xml /app/share/metainfo/to.crp.OnlyKey.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/128x128/apps/to.crp.OnlyKey.png
+      - install -Dm644 49-onlykey.rules /app/share/doc/onlykey/49-onlykey.rules

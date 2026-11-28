@@ -72,6 +72,12 @@ This will bundle the app and create an installer in the `releases/` subfolder.
 
 On Windows, you need [NSIS][nsis] installed and in your `%PATH%`. On macOS, `hdiutil` is used (built in). On Linux, `fakeroot` and `dpkg-deb` are required for the `.deb`.
 
+To build a Flatpak bundle on Linux instead of the `.deb`:
+
+    $ npm run release:flatpak
+
+This writes `releases/OnlyKey_<version>_x86_64.flatpak`. It needs `flatpak-builder` (or `flatpak install --user flathub org.flatpak.Builder`) and pulls the Freedesktop 25.08 runtime and `org.electronjs.Electron2.BaseApp` from Flathub. Install the bundle with `flatpak install --user OnlyKey_<version>_x86_64.flatpak`. A Flatpak cannot install udev rules, so the host still needs [`49-onlykey.rules`](resources/linux/49-onlykey.rules). The in-app updater is off in the Flatpak build.
+
 To run tests:
 
     $ npm test

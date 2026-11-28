@@ -465,3 +465,32 @@ describe('Windows installer unlocks files in use', () => {
     expect(prepare).toContain('[System.IO.File]::Delete');
   });
 });
+
+describe('Flatpak packaging', () => {
+  const flatpakDir = path.join(rootDir, 'resources', 'linux', 'flatpak');
+  const manifest = fs.readFileSync(path.join(flatpakDir, 'to.crp.OnlyKey.yml'), 'utf8');
+  const launcher = fs.readFileSync(path.join(flatpakDir, 'onlykey'), 'utf8');
+
+  it('installs NW where the launcher runs it, under zypak', () => {
+    expect(manifest).toContain('cp -a app /app/lib/OnlyKey');
+    expect(launcher).toContain('APP_DIR="/app/lib/OnlyKey"');
+    expect(launcher).toContain('exec zypak-wrapper "${APP_DIR}/nw"');
+    expect(manifest).toContain('base: org.electronjs.Electron2.BaseApp');
+  });
+
+  it('grants hidraw, the tray, and the host autostart folder', () => {
+    expect(manifest).toContain('- --device=all');
+    expect(manifest).toContain('- --talk-name=org.kde.StatusNotifierWatcher');
+    expect(manifest).toContain('- --filesystem=xdg-config/autostart:create');
+  });
+
+  it('desktop file, icon, and metainfo use the app id', () => {
+    const desktop = fs.readFileSync(path.join(flatpakDir, 'to.crp.OnlyKey.desktop'), 'utf8');
+    expect(desktop).toContain('Exec=onlykey');
+    expect(desktop).toContain('Icon=to.crp.OnlyKey');
+    expect(manifest).toContain('/app/share/icons/hicolor/128x128/apps/to.crp.OnlyKey.png');
+    const metainfo = fs.readFileSync(path.join(flatpakDir, 'to.crp.OnlyKey.metainfo.xml'), 'utf8');
+    expect(metainfo).toContain('<id>to.crp.OnlyKey</id>');
+    expect(metainfo).toContain('<launchable type="desktop-id">to.crp.OnlyKey.desktop</launchable>');
+  });
+});

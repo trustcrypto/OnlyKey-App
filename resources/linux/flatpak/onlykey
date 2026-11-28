@@ -1,0 +1,36 @@
+#!/bin/bash
+# OnlyKey launcher inside the Flatpak sandbox (installed as /app/bin/onlykey).
+#
+# Same job as resources/linux/onlykey-launch for the .deb: drop a show request
+# for an already-running tray instance, then start NW. The differences:
+#   - NW lives under /app/lib/OnlyKey (read-only), not /opt/OnlyKey.
+#   - Chromium cannot create its own sandbox inside Flatpak, so NW runs under
+#     zypak-wrapper (from org.electronjs.Electron2.BaseApp), which hands the
+#     sandbox to the Flatpak portal.
+#   - Stale SingletonLock files are not cleared here. Each `flatpak run` gets
+#     its own PID namespace, so pgrep cannot see an instance in another
+#     sandbox, and clearing its lock would start a second copy. Chromium
+#     already drops a lock whose owner is gone.
+set -euo pipefail
+
+APP_DIR="/app/lib/OnlyKey"
+
+# desktopBg.cjs polls tray-command.json in each of its tmp candidates; use the
+# first one that is writable here (~/.config only with home access).
+request_show=1
+for arg in "$@"; do
+  if [ "$arg" = "--hidden" ]; then
+    request_show=0
+  fi
+done
+if [ "$request_show" -eq 1 ]; then
+  cmd="$(printf '{"command":"show","ts":%s}' "$(date +%s%3N)")"
+  for dir in "${HOME}/.config/OnlyKey/app-tmp" "${TMPDIR:-/tmp}/onlykey-app"; do
+    if mkdir -p "$dir" 2>/dev/null && printf '%s\n' "$cmd" > "$dir/tray-command.json" 2>/dev/null; then
+      break
+    fi
+  done
+fi
+
+cd "${APP_DIR}"
+exec zypak-wrapper "${APP_DIR}/nw" "${APP_DIR}" "$@"

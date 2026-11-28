@@ -19,6 +19,8 @@
  *            only while the window is visible. Pass skipLoginItems to leave
  *            them in place (a hidden autostart launch does this).
  *   Linux    ~/.config/autostart/OnlyKey.desktop via onlykey-launch --hidden.
+ *            Inside Flatpak the entry runs `flatpak run <app id>` on the host,
+ *            since /app paths only exist in the sandbox.
  */
 'use strict';
 
@@ -257,7 +259,11 @@ function quoteDesktopExec(value) {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-function linuxExecCommand(exePath, existsSync) {
+function linuxExecCommand(exePath, existsSync, env = {}) {
+  const flatpakId = env.FLATPAK_ID;
+  if (flatpakId && /^[A-Za-z0-9_.-]+$/.test(flatpakId)) {
+    return `flatpak run ${flatpakId} --hidden --onlykey-autostart`;
+  }
   const dir = path.dirname(exePath);
   const wrapper = path.join(dir, 'onlykey-launch');
   if (existsSync(wrapper)) {
@@ -436,6 +442,7 @@ function createLoginAutostart(options = {}) {
   const platform = options.platform || process.platform;
   const fileSystem = options.fs || fs;
   const home = options.homedir || os.homedir();
+  const env = options.env || process.env;
   const run = options.run || defaultRun;
   const allowWrites = options.allowWrites !== false;
   const name = registrationName(execPath);
@@ -777,7 +784,7 @@ function createLoginAutostart(options = {}) {
   }
 
   function linuxDesired() {
-    const execLine = linuxExecCommand(execPath, (target) => fileSystem.existsSync(target));
+    const execLine = linuxExecCommand(execPath, (target) => fileSystem.existsSync(target), env);
     return linuxDesktopContents(execLine);
   }
 

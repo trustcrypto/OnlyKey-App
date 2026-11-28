@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OnlyKey
+Comment=Setup and configure OnlyKey
+Exec=onlykey
+Icon=to.crp.OnlyKey
+Terminal=false
+Categories=Utility;Security;
+Keywords=OnlyKey;security key;password;FIDO;PGP;SSH;
+StartupWMClass=OnlyKey

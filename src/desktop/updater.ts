@@ -46,7 +46,7 @@ export class AppUpdateError extends Error {
 }
 
 export type AppUpdateCheckResult =
-  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' }
+  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' | 'flatpak' }
   | { kind: 'current'; currentVersion: string; latestVersion: string }
   | {
       kind: 'available';
@@ -97,6 +97,8 @@ export interface AppUpdateIo {
   sessionGet?: (key: string) => string | null;
   sessionSet?: (key: string, value: string) => void;
   isDesktop?: () => boolean;
+  /** True inside a Flatpak sandbox, where Flatpak delivers updates. */
+  isFlatpak?: () => boolean;
   autoUpdateEnabled?: () => boolean;
   onProgress?: (received: number, total: number | null) => void;
   applyDelayMs?: number;
@@ -274,6 +276,20 @@ function isDesktop(io: AppUpdateIo): boolean {
   return (io.isDesktop ?? (() => typeof nw !== 'undefined'))();
 }
 
+/**
+ * Flatpak sets FLATPAK_ID and mounts /.flatpak-info in every sandbox. The
+ * Linux package in the update manifest is a .deb, which cannot replace a
+ * Flatpak install, so the in-app updater stays off there.
+ */
+export function isFlatpakSandbox(): boolean {
+  try {
+    if (typeof process !== 'undefined' && process.env?.FLATPAK_ID) return true;
+    return (require('fs') as typeof import('fs')).existsSync('/.flatpak-info');
+  } catch {
+    return false;
+  }
+}
+
 function autoUpdateEnabled(io: AppUpdateIo): boolean {
   return (io.autoUpdateEnabled ?? (() => userPreferences.autoUpdate))();
 }
@@ -293,6 +309,7 @@ export async function checkAppUpdate(
   opts?: { force?: boolean },
 ): Promise<AppUpdateCheckResult> {
   if (!isDesktop(io)) return { kind: 'skipped', reason: 'not-desktop' };
+  if ((io.isFlatpak ?? isFlatpakSandbox)()) return { kind: 'skipped', reason: 'flatpak' };
 
   const force = !!opts?.force;
   if (!force && !autoUpdateEnabled(io)) return { kind: 'skipped', reason: 'pref-disabled' };
