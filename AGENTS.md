@@ -25,6 +25,7 @@ npm run test:unit    # UI / unit (happy-dom)
 npm run test:desktop # NW desktop tests
 npm run verify:tray
 npm run release      # OS-specific installer; run on the target OS
+npm run release:flatpak  # Linux: releases/OnlyKey_<ver>_x86_64.flatpak
 ```
 
 `npm start` is **not** the Vite-only dev server. That is `npm run dev` / `npm run dev:server`.
@@ -39,7 +40,7 @@ npm run release      # OS-specific installer; run on the target OS
 - `tests/desktop/` — NW integration / static tests
 - `desktopBg.cjs`, `desktopInject.js`, `userPreferences.cjs`, `main.cjs` — desktop shell
 - `scripts/` — start, release, tray verify
-- `resources/` — icons, NSIS, udev, macOS plist
+- `resources/` — icons, NSIS, udev, macOS plist, Flatpak manifest (`resources/linux/flatpak/`)
 - `docs/desktop-tray.md` — tray architecture; read before changing tray/window code
 
 ## Constraints

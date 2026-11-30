@@ -7,6 +7,8 @@
  *
  * Windows → releases/OnlyKey_<ver>.exe  (NSIS; requires makensis)
  * Linux   → releases/OnlyKey_<ver>_amd64.deb  (requires fakeroot + dpkg-deb)
+ *           with --flatpak: releases/OnlyKey_<ver>_x86_64.flatpak instead
+ *           (requires flatpak-builder, or the org.flatpak.Builder flatpak)
  * macOS   → releases/OnlyKey_<ver>.dmg  (universal arm64+x64 via lipo; hdiutil UDZO)
  *
  * Always stages a runnable app bundle under tmp/release/<name>/ before packaging.
@@ -47,6 +49,9 @@ const releasesDir = path.join(rootDir, 'releases');
 
 const args = new Set(process.argv.slice(2));
 const skipAudit = args.has('--skip-audit');
+const flatpak = args.has('--flatpak');
+
+export const FLATPAK_APP_ID = 'to.crp.OnlyKey';
 
 function run(cmd, opts = {}) {
   console.log(`> ${cmd}`);
@@ -550,6 +555,83 @@ async function buildLinuxDeb(appDir, manifest) {
   }
 }
 
+/** `flatpak-builder` from PATH, else the Flathub org.flatpak.Builder app. */
+function resolveFlatpakBuilder() {
+  if (process.env.FLATPAK_BUILDER) return [process.env.FLATPAK_BUILDER];
+  try {
+    execFileSync('flatpak-builder', ['--version'], { stdio: 'ignore' });
+    return ['flatpak-builder'];
+  } catch {
+    /* not on PATH */
+  }
+  try {
+    execFileSync('flatpak', ['info', 'org.flatpak.Builder'], { stdio: 'ignore' });
+    return ['flatpak', 'run', 'org.flatpak.Builder'];
+  } catch {
+    /* not installed */
+  }
+  throw new Error(
+    'flatpak-builder not found. Install it (dnf/apt install flatpak-builder) or run:\n' +
+      '  flatpak install --user flathub org.flatpak.Builder'
+  );
+}
+
+async function buildLinuxFlatpak(appDir, manifest) {
+  const flatpakSrc = path.join(rootDir, 'resources', 'linux', 'flatpak');
+  const workDir = path.join(tmpDir, 'flatpak');
+  fs.mkdirSync(workDir, { recursive: true });
+
+  copyDir(appDir, path.join(workDir, 'app'));
+  ensureWorldReadableTree(path.join(workDir, 'app'));
+  for (const name of [`${FLATPAK_APP_ID}.yml`, `${FLATPAK_APP_ID}.desktop`, 'onlykey']) {
+    fs.copyFileSync(path.join(flatpakSrc, name), path.join(workDir, name));
+  }
+  fs.chmodSync(path.join(workDir, 'onlykey'), 0o755);
+  const metainfo = replaceTemplate(
+    fs.readFileSync(path.join(flatpakSrc, `${FLATPAK_APP_ID}.metainfo.xml`), 'utf8'),
+    { version: manifest.version, date: new Date().toISOString().slice(0, 10) }
+  );
+  fs.writeFileSync(path.join(workDir, `${FLATPAK_APP_ID}.metainfo.xml`), metainfo);
+  fs.copyFileSync(path.join(rootDir, 'icon.png'), path.join(workDir, 'icon.png'));
+  fs.copyFileSync(
+    path.join(rootDir, 'resources', 'linux', '49-onlykey.rules'),
+    path.join(workDir, '49-onlykey.rules')
+  );
+
+  const repoDir = path.join(workDir, 'repo');
+  const builder = resolveFlatpakBuilder();
+  const builderArgs = [
+    ...builder.slice(1),
+    '--user',
+    '--force-clean',
+    '--install-deps-from=flathub',
+    `--state-dir=${path.join(workDir, '.flatpak-builder')}`,
+    `--repo=${repoDir}`,
+    path.join(workDir, 'build'),
+    path.join(workDir, `${FLATPAK_APP_ID}.yml`),
+  ];
+  console.log(`Building Flatpak with ${builder.join(' ')}…`);
+  execFileSync(builder[0], builderArgs, { stdio: 'inherit', cwd: workDir });
+
+  const bundleName = `${manifest.name}_${manifest.version}_x86_64.flatpak`;
+  const bundlePath = path.join(releasesDir, bundleName);
+  if (fs.existsSync(bundlePath)) fs.unlinkSync(bundlePath);
+  // --runtime-repo lets `flatpak install` fetch the runtime from Flathub.
+  execFileSync(
+    'flatpak',
+    [
+      'build-bundle',
+      '--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo',
+      repoDir,
+      bundlePath,
+      FLATPAK_APP_ID,
+    ],
+    { stdio: 'inherit' }
+  );
+  console.log(`Flatpak bundle ready: ${bundlePath}`);
+  return bundlePath;
+}
+
 async function buildMacDmg(appDir, manifest) {
   const appBundleName = `${manifest.productName}.app`;
   const finalAppDir = path.join(tmpDir, appBundleName);
@@ -620,6 +702,10 @@ async function main() {
   }
   run('npm run build');
 
+  if (flatpak && platform !== 'linux') {
+    throw new Error('--flatpak builds on Linux only');
+  }
+
   const appDir = stageApplication(manifest);
   console.log('Staged app:', appDir);
 
@@ -628,6 +714,8 @@ async function main() {
     artifact = await buildWindowsInstaller(appDir, manifest);
   } else if (platform === 'osx') {
     artifact = await buildMacDmg(appDir, manifest);
+  } else if (flatpak) {
+    artifact = await buildLinuxFlatpak(appDir, manifest);
   } else {
     artifact = await buildLinuxDeb(appDir, manifest);
   }
@@ -640,7 +728,12 @@ async function main() {
   }
 
   console.log('Release build complete.');
-  if (artifact) {
+  if (artifact && flatpak) {
+    // The in-app updater stays off inside Flatpak (updater.ts); the bundle is
+    // not listed in the update manifest.
+    console.log('Flatpak bundle:', artifact);
+    console.log(`Install with: flatpak install --user "${artifact}"`);
+  } else if (artifact) {
     console.log('Unsigned installer:', artifact);
     console.log('Sign this file in place (Authenticode / notarize), then hash the signed copy:');
     console.log(`  npm run update-manifest -- --artifact "${artifact}"`);

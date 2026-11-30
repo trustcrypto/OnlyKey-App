@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>to.crp.OnlyKey</id>
+  <name>OnlyKey</name>
+  <summary>Set up and configure OnlyKey</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="to.crp">
+    <name>CryptoTrust</name>
+  </developer>
+  <description>
+    <p>
+      The official desktop app for the OnlyKey hardware security key. Use it to
+      set up a new OnlyKey, configure password and OTP slots, load PGP and SSH
+      keys, back up and restore, and change device preferences.
+    </p>
+    <p>
+      The host needs the OnlyKey udev rules so the app can open the device:
+      https://docs.crp.to/linux.html
+    </p>
+  </description>
+  <launchable type="desktop-id">to.crp.OnlyKey.desktop</launchable>
+  <url type="homepage">https://onlykey.io</url>
+  <url type="bugtracker">https://github.com/trustcrypto/OnlyKey-App/issues</url>
+  <url type="vcs-browser">https://github.com/trustcrypto/OnlyKey-App</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="{{version}}" date="{{date}}"/>
+  </releases>
+</component>
