@@ -11,7 +11,7 @@ const WEBCRYPT_TOOLS = [
   { label: 'Decrypt Messages', href: 'https://apps.onlykey.io/app/decrypt', icon: '🔓', tip: TOOLTIPS.decryptMessages.text },
   { label: 'Encrypt Files', href: 'https://apps.onlykey.io/app/encrypt-file', icon: '📁', tip: TOOLTIPS.encryptFiles.text },
   { label: 'Decrypt Files', href: 'https://apps.onlykey.io/app/decrypt-file', icon: '📂', tip: TOOLTIPS.decryptFiles.text },
-  { label: 'Password Vault', href: 'https://apps.onlykey.io/app/vault', icon: '🗝️', tip: TOOLTIPS.vault.text },
+  { label: 'Post-Quantum Vault', href: 'https://apps.onlykey.io/app/vault', icon: '🗝️', tip: TOOLTIPS.vault.text },
 ];
 
 // One tool: onlykey-agent covers OpenPGP, SSH, Git signing and age, with stored

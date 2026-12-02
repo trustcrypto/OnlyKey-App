@@ -15,7 +15,7 @@ describe('Tools page', () => {
     expect(encrypt).toHaveAttribute('href', 'https://apps.onlykey.io/app/encrypt');
     expect(encrypt).toHaveAttribute('target', '_blank');
 
-    const vault = screen.getByRole('link', { name: /password vault/i });
+    const vault = screen.getByRole('link', { name: /post-quantum vault/i });
     expect(vault).toHaveAttribute('href', 'https://apps.onlykey.io/app/vault');
     expect(vault).toHaveAttribute('target', '_blank');
 
