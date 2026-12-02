@@ -153,6 +153,23 @@ describe('useAppUpdateStore', () => {
     expect(useAppUpdateStore.getState()).toMatchObject({ phase: 'idle', promptVisible: false });
   });
 
+  it('a manual check in the portable copy points to the portable download', async () => {
+    checkAppUpdate.mockResolvedValue({ kind: 'skipped', reason: 'portable' });
+    await checkNow();
+    expect(useAppUpdateStore.getState()).toMatchObject({
+      phase: 'error',
+      promptVisible: true,
+      errorCode: 'portable-managed',
+    });
+    expect(useAppUpdateStore.getState().error).toContain('OnlyKey_Portable');
+  });
+
+  it('an auto-check in the portable copy stays quiet', async () => {
+    checkAppUpdate.mockResolvedValue({ kind: 'skipped', reason: 'portable' });
+    await startAutoCheck();
+    expect(useAppUpdateStore.getState()).toMatchObject({ phase: 'idle', promptVisible: false });
+  });
+
   it('auto transport errors stay in Tools without a modal', async () => {
     checkAppUpdate.mockRejectedValue(new AppUpdateError('Manifest fetch failed: HTTP 502', 'http-manifest', 502));
     await startAutoCheck();

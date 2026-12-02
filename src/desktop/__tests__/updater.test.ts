@@ -241,6 +241,17 @@ describe('checkAppUpdate', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('skips the Windows portable copy, even when forced (the installer needs admin)', async () => {
+    const fetchFn = vi.fn();
+    await expect(
+      checkAppUpdate(
+        { fetchFn: fetchFn as never, readPackage: readPkg(), isPortable: () => true },
+        { force: true },
+      ),
+    ).resolves.toEqual({ kind: 'skipped', reason: 'portable' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('skips a second auto-check in the same session (4)', async () => {
     userPreferences.autoUpdate = true;
     const fetchFn = vi.fn(async () => jsonRes({ version: '6.0.0', packages: {} }));

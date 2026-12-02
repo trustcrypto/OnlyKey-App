@@ -21,7 +21,11 @@ export type AppUpdatePhase =
   | 'up-to-date'
   | 'error';
 
-export type AppUpdateUiCode = AppUpdateErrorCode | 'missing-platform' | 'flatpak-managed';
+export type AppUpdateUiCode =
+  | AppUpdateErrorCode
+  | 'missing-platform'
+  | 'flatpak-managed'
+  | 'portable-managed';
 
 export function appUpdateUserMessage(
   code: AppUpdateUiCode,
@@ -49,6 +53,8 @@ export function appUpdateUserMessage(
       return 'No installer is published for this operating system yet.';
     case 'flatpak-managed':
       return 'This copy of OnlyKey was installed with Flatpak. Update it with your software center or `flatpak update`.';
+    case 'portable-managed':
+      return 'This is the portable version of OnlyKey. To update, download the newest OnlyKey_Portable .exe from github.com/trustcrypto/OnlyKey-App/releases and run it.';
     case 'apply-failed':
       return 'Could not start the installer.';
     default:
@@ -213,6 +219,10 @@ async function runCheck(force: boolean): Promise<void> {
     }
     if (result.kind === 'skipped' && result.reason === 'flatpak' && force) {
       presentError('flatpak-managed', { prompt: true });
+      return;
+    }
+    if (result.kind === 'skipped' && result.reason === 'portable' && force) {
+      presentError('portable-managed', { prompt: true });
       return;
     }
     if (result.kind === 'skipped') {
