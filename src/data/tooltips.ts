@@ -97,7 +97,7 @@ export const TOOLTIPS = {
     text: 'Securely decrypt OpenPGP encrypted files in the browser using OnlyKey.',
   },
   vault: {
-    text: 'Store passwords and other secrets encrypted in this browser with a key derived on your OnlyKey. Reading one back needs your OnlyKey. Needs firmware 3.1.0 or later.',
+    text: 'A vault for humans and AI agents. Store passwords and other secrets encrypted in this browser with a post-quantum key derived on your OnlyKey. Reading one back needs your OnlyKey. Needs firmware 3.1.0 or later.',
   },
   agent: {
     href: 'https://docs.crp.to/onlykey-agent.html',
