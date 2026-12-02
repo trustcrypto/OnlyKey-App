@@ -6,6 +6,7 @@
  *   npm run release -- --skip-audit
  *
  * Windows → releases/OnlyKey_<ver>.exe  (NSIS; requires makensis)
+ *           releases/OnlyKey_Portable_<ver>.exe  (no install, no admin rights)
  * Linux   → releases/OnlyKey_<ver>_amd64.deb  (requires fakeroot + dpkg-deb)
  *           with --flatpak: releases/OnlyKey_<ver>_x86_64.flatpak instead
  *           (requires flatpak-builder, or the org.flatpak.Builder flatpak)
@@ -474,6 +475,51 @@ async function buildWindowsInstaller(appDir, manifest) {
   return destPath;
 }
 
+/**
+ * The portable .exe: an NSIS launcher that unpacks the same staged app into
+ * %LOCALAPPDATA%\OnlyKey Portable\<version> and runs it, with
+ * RequestExecutionLevel user, so no admin rights are needed (issue #266).
+ * Run after buildWindowsInstaller(), which puts icon.ico into appDir.
+ */
+async function buildWindowsPortable(appDir, manifest) {
+  const iconDest = path.join(appDir, 'icon.ico');
+  if (!fs.existsSync(iconDest)) {
+    fs.copyFileSync(path.join(rootDir, 'resources', 'windows', 'icon.ico'), iconDest);
+  }
+  const finalName = `${manifest.name}_Portable_${manifest.version}.exe`;
+  const nsiTemplate = fs.readFileSync(
+    path.join(rootDir, 'resources', 'windows', 'portable.nsi'),
+    'utf8'
+  );
+  const nsi = replaceTemplate(nsiTemplate, {
+    name: manifest.name,
+    productName: manifest.productName,
+    version: manifest.version,
+    versionQuad: toVersionQuad(manifest.version),
+    companyName: resolveCompanyName(manifest),
+    src: appDir.replace(/\\/g, '\\\\'),
+    dest: path.join(releasesDir, finalName).replace(/\\/g, '\\\\'),
+    icon: iconDest.replace(/\\/g, '\\\\'),
+  });
+  const nsiPath = path.join(tmpDir, 'portable.nsi');
+  fs.writeFileSync(nsiPath, nsi);
+
+  const destPath = path.join(releasesDir, finalName);
+  if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+
+  const makensis = resolveMakensis();
+  console.log(`Building Windows portable launcher with NSIS (${makensis})…`);
+  await new Promise((resolve, reject) => {
+    const proc = spawn(makensis, [nsiPath], { stdio: 'inherit' });
+    proc.on('close', (code) =>
+      code === 0 ? resolve() : reject(new Error(`NSIS (portable) exited with code ${code}`))
+    );
+    proc.on('error', reject);
+  });
+  console.log(`Portable exe ready: ${destPath}`);
+  return destPath;
+}
+
 async function buildLinuxDeb(appDir, manifest) {
   const packName = `${manifest.name}_${manifest.version}`;
   const packDir = path.join(tmpDir, `${packName}_deb`);
@@ -710,8 +756,10 @@ async function main() {
   console.log('Staged app:', appDir);
 
   let artifact = null;
+  let portable = null;
   if (platform === 'windows') {
     artifact = await buildWindowsInstaller(appDir, manifest);
+    portable = await buildWindowsPortable(appDir, manifest);
   } else if (platform === 'osx') {
     artifact = await buildMacDmg(appDir, manifest);
   } else if (flatpak) {
@@ -738,6 +786,10 @@ async function main() {
     console.log('Sign this file in place (Authenticode / notarize), then hash the signed copy:');
     console.log(`  npm run update-manifest -- --artifact "${artifact}"`);
     console.log('Do not upload an unsigned installer or a SHA-256 taken before signing.');
+  }
+  if (portable) {
+    console.log('Unsigned portable exe:', portable);
+    console.log('Sign it too. It is not listed in the update manifest.');
   }
 }
 

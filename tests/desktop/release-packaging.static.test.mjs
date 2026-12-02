@@ -466,6 +466,33 @@ describe('Windows installer unlocks files in use', () => {
   });
 });
 
+describe('Windows portable exe (no admin rights, issue #266)', () => {
+  const nsi = fs.readFileSync(path.join(rootDir, 'resources', 'windows', 'portable.nsi'), 'utf8');
+  const release = fs.readFileSync(path.join(rootDir, 'scripts', 'release.mjs'), 'utf8');
+  const code = nsi.split('\n').filter((l) => !l.trim().startsWith(';')).join('\n');
+
+  it('asks for no elevation and writes nowhere that needs it', () => {
+    expect(code).toContain('RequestExecutionLevel user');
+    expect(code).not.toMatch(/RequestExecutionLevel admin/);
+    expect(code).not.toMatch(/\$PROGRAMFILES|HKLM|WriteRegStr|WriteUninstaller|\$SYSDIR/);
+    expect(code).toContain('$LOCALAPPDATA');
+  });
+
+  it('unpacks once per version, marks the copy portable, and starts nw.exe', () => {
+    expect(code).toContain('"$0\\.unpacked"');
+    expect(code.indexOf('File /r "${src}\\*"')).toBeLessThan(code.indexOf('"$0\\portable"'));
+    expect(code.indexOf('"$0\\portable"')).toBeLessThan(code.lastIndexOf('"$0\\.unpacked"'));
+    expect(code).toMatch(/Exec '"\$0\\\$\{exec\}" \$4'/);
+    expect(code).toContain('!define exec "nw.exe"');
+  });
+
+  it('is built next to the installer, from the same staged app', () => {
+    expect(release).toMatch(/buildWindowsPortable\(appDir, manifest\)/);
+    expect(release).toContain("'portable.nsi'");
+    expect(release).toContain('_Portable_${manifest.version}.exe');
+  });
+});
+
 describe('Flatpak packaging', () => {
   const flatpakDir = path.join(rootDir, 'resources', 'linux', 'flatpak');
   const manifest = fs.readFileSync(path.join(flatpakDir, 'to.crp.OnlyKey.yml'), 'utf8');

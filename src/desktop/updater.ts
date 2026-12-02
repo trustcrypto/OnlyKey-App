@@ -46,7 +46,7 @@ export class AppUpdateError extends Error {
 }
 
 export type AppUpdateCheckResult =
-  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' | 'flatpak' }
+  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' | 'flatpak' | 'portable' }
   | { kind: 'current'; currentVersion: string; latestVersion: string }
   | {
       kind: 'available';
@@ -99,6 +99,8 @@ export interface AppUpdateIo {
   isDesktop?: () => boolean;
   /** True inside a Flatpak sandbox, where Flatpak delivers updates. */
   isFlatpak?: () => boolean;
+  /** True for the Windows portable copy, which the installer must not replace. */
+  isPortable?: () => boolean;
   autoUpdateEnabled?: () => boolean;
   onProgress?: (received: number, total: number | null) => void;
   applyDelayMs?: number;
@@ -290,6 +292,23 @@ export function isFlatpakSandbox(): boolean {
   }
 }
 
+/**
+ * The Windows portable launcher (resources/windows/portable.nsi) writes a
+ * "portable" file next to nw.exe. That copy runs without admin rights, and
+ * the update manifest's Windows package is the admin installer, so the
+ * in-app updater stays off there.
+ */
+export function isPortableCopy(): boolean {
+  try {
+    if (typeof process === 'undefined' || process.platform !== 'win32') return false;
+    const path = require('path') as typeof import('path');
+    const fs = require('fs') as typeof import('fs');
+    return fs.existsSync(path.join(path.dirname(process.execPath), 'portable'));
+  } catch {
+    return false;
+  }
+}
+
 function autoUpdateEnabled(io: AppUpdateIo): boolean {
   return (io.autoUpdateEnabled ?? (() => userPreferences.autoUpdate))();
 }
@@ -310,6 +329,7 @@ export async function checkAppUpdate(
 ): Promise<AppUpdateCheckResult> {
   if (!isDesktop(io)) return { kind: 'skipped', reason: 'not-desktop' };
   if ((io.isFlatpak ?? isFlatpakSandbox)()) return { kind: 'skipped', reason: 'flatpak' };
+  if ((io.isPortable ?? isPortableCopy)()) return { kind: 'skipped', reason: 'portable' };
 
   const force = !!opts?.force;
   if (!force && !autoUpdateEnabled(io)) return { kind: 'skipped', reason: 'pref-disabled' };
