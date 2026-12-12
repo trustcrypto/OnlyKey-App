@@ -4,9 +4,9 @@ NW.js runs multiple JavaScript contexts for this app. **Do not move tray code wi
 
 ## NW.js version pin (required on Windows)
 
-**Do not use NW 0.105+ for tray menus on Windows.** v0.105.0 broke `MenuItem` click handlers ([issue #8313](https://github.com/nwjs/nw.js/issues/8313), [#8317](https://github.com/nwjs/nw.js/issues/8317)): the icon and menu render, clicks do nothing. This matches “`initTray complete` but no `menu click` logs.”
+**Do not use NW 0.105.0–0.110.x for tray menus on Windows.** v0.105.0 broke `MenuItem` click handlers ([issue #8313](https://github.com/nwjs/nw.js/issues/8313), [#8317](https://github.com/nwjs/nw.js/issues/8317)): the icon and menu render, clicks do nothing. This matches “`initTray complete` but no `menu click` logs.” NW.js fixed it in v0.111.0.
 
-`package.json` pins `"nw": "0.104.1"` (normal flavor, not `-sdk`) until NW.js ships a verified fix.
+`package.json` pins `"nw": "0.121.0"` (normal flavor, not `-sdk`). Before changing the pin, click every tray menu item on real Windows: the integration tests do not click the OS tray menu.
 
 ## The pattern that works on NW.js
 

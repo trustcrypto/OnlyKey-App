@@ -42,7 +42,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
-      # Full install so the pinned NW.js 0.104.1 runtime is downloaded.
+      # Full install so the pinned NW.js 0.121.0 runtime is downloaded.
       # Use the production (non-SDK) build — tray/HID regressions show up there.
       - name: Install dependencies
         run: npm ci

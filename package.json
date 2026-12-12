@@ -142,6 +142,6 @@
   "allowScripts": {
     "esbuild@0.28.1": true,
     "fsevents@2.3.3": true,
-    "nw@0.104.1": true
+    "nw@0.121.0": true
   }
 }

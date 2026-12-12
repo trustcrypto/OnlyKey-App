@@ -49,7 +49,7 @@ jobs:
           if (Test-Path "$nsisDir\makensis.exe") { Add-Content -Path $env:GITHUB_PATH -Value $nsisDir }
           elseif (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { throw 'NSIS (makensis) could not be installed' }
 
-      # Full install so the pinned NW.js 0.104.1 runtime is downloaded.
+      # Full install so the pinned NW.js 0.121.0 runtime is downloaded.
       # Use the production (non-SDK) build — tray/HID regressions show up there.
       # macOS release additionally fetches official osx-x64 + osx-arm64 zips
       # and lipo-merges them into a universal .app (scripts/mac-universal.mjs).

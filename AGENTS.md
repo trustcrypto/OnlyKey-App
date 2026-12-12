@@ -6,17 +6,17 @@ Agent instructions for this repository. Firmware in `../OnlyKey-Firmware` is **r
 
 Official desktop app for OnlyKey hardware: setup, slots, PGP/SSH keys, backup/restore, and preferences.
 
-- **Runtime:** NW.js **0.104.1** (pinned). Do not bump to 0.105+ — Windows tray menu clicks are broken there. See `docs/desktop-tray.md`.
+- **Runtime:** NW.js **0.121.0** (pinned). Do not use 0.105–0.110 — Windows tray menu clicks are broken there. Click through the tray menu on real Windows before changing the pin. See `docs/desktop-tray.md`.
 - **Frontend:** React 19 + TypeScript, Zustand, Tailwind 4
 - **Build:** Vite 7
 - **Device I/O:** Raw HID via `chrome.hid`, wrapped by `ChromeHidTransport`
 
-Host Node (Vite, tests, packaging) is independent of the Node version inside NW.js. There are no native `.node` addons today. If one is added, rebuild it with `nw-gyp` for **0.104.1**, not the host ABI.
+Host Node (Vite, tests, packaging) is independent of the Node version inside NW.js. There are no native `.node` addons today. If one is added, rebuild it with `nw-gyp` for **0.121.0**, not the host ABI.
 
 ## Commands
 
 ```bash
-npm install          # allowScripts includes nw@0.104.1 so NW downloads
+npm install          # allowScripts includes nw@0.121.0 so NW downloads
 npm start            # vite build + launch NW on dist/index.html
 npm run dev:server   # Vite HMR + NW pointed at localhost:5173
 npm run build

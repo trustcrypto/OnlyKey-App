@@ -50,7 +50,7 @@ Check out the [OnlyKey Documentation](https://docs.crp.to)
 
 ## Developer Notes
 
-This repository uses **Vite 7** for building the frontend (React 19 + TypeScript) and **NW.js 0.104.1** as the desktop runtime.
+This repository uses **Vite 7** for building the frontend (React 19 + TypeScript) and **NW.js 0.121.0** as the desktop runtime.
 
 To start the desktop app (`vite build` + NW.js on `dist/index.html`):
 
@@ -82,7 +82,7 @@ To run tests:
 
     $ npm test
 
-Unit tests do not require NW.js. Desktop tests use the NW.js runtime from `npm install` (`nw@0.104.1`, normal flavor).
+Unit tests do not require NW.js. Desktop tests use the NW.js runtime from `npm install` (`nw@0.121.0`, normal flavor).
 
 ## Cryptography Notice
 
