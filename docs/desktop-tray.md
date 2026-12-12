@@ -41,6 +41,12 @@ The first time a visible window is about to ask System Events to list Login Item
 5. A second launch while the window is hidden (Start menu, Dock, Applications, taskbar pin, CLI — anything that hits the same executable) is Chromium single-instance. `nw.App` `open` (Windows/Linux) and `reopen` (macOS) call `executeShowMainWindow()`. A second `--hidden` autostart does not.
 6. `scripts/start-desktop.mjs` clears tray tmp files before launch and `taskkill`s stale `nw.exe` on exit.
 
+## localStorage in the shell files
+
+`desktopBg.cjs` and `userPreferences.cjs` are loaded with `require()` and run in NW.js's Node context. Up to NW 0.105 (Node 24) a bare `localStorage` there is the page's. From NW 0.106 (Node 25) Node has its own `localStorage` global, which is an object without methods (Node 25) or `undefined` (Node 26), so writes from the shell never reach the page. The visible symptom is an autostart launch (`--hidden`) that opens its window, because the React side (`src/desktop/windowVisibility.ts`) reads `onlykeySuppressShow` from the page's storage; tray preferences also stop being shared.
+
+Shell files must take the storage from `pageStorage()` in `userPreferences.cjs` (`nw.Window.get().window.localStorage`). Do not use a bare `localStorage` in them.
+
 ## Hide-to-tray caveat
 
 Chromium may throttle a **hidden** main renderer; tray menus can stop firing after hide-to-tray. Mitigations in place:
