@@ -218,20 +218,116 @@ describe('login autostart plans', () => {
         autostart.linuxExecCommand('/app/lib/OnlyKey/nw', () => false, { FLATPAK_ID: 'x; rm -rf ~' })
       ).not.toContain('flatpak run');
 
-      const auto = autostart.createLoginAutostart({
-        platform: 'linux',
-        execPath: '/app/lib/OnlyKey/nw',
-        homedir: home,
-        env,
-        fs,
-      });
-      await auto.enable();
-      const text = fs.readFileSync(path.join(home, '.config', 'autostart', 'OnlyKey.desktop'), 'utf8');
-      expect(text).toContain('Exec=flatpak run to.crp.OnlyKey --hidden --onlykey-autostart');
-      expect(await auto.isEnabled()).toBe(true);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('inside Flatpak', () => {
+  const APP_ID = 'io.onlykey.OnlyKey-App';
+  const GRANTED = { response: 0, results: { background: true, autostart: true } };
+  const TURNED_OFF = { response: 0, results: { background: true, autostart: false } };
+  const REFUSED = { response: 1, results: { background: false, autostart: false } };
+  const homes = [];
+  afterEach(() => {
+    for (const home of homes.splice(0)) fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  function setup({ flatpak = true, answers = [GRANTED], exec = 'start-onlykey-app', appId = APP_ID } = {}) {
+    const home = tempHome();
+    homes.push(home);
+    const requests = [];
+    const configHome = path.join(home, 'config');
+    const desktopDir = path.join(home, 'applications');
+    fs.mkdirSync(desktopDir, { recursive: true });
+    if (exec !== null) {
+      fs.writeFileSync(path.join(desktopDir, `${appId}.desktop`), `[Desktop Entry]\nName=OnlyKey\nExec=${exec}\n`);
+    }
+    const auto = autostart.createLoginAutostart({
+      platform: 'linux',
+      execPath: '/app/lib/onlykey/nw',
+      homedir: home,
+      env: flatpak ? { FLATPAK_ID: appId, XDG_CONFIG_HOME: configHome } : {},
+      fs,
+      flatpakDesktopDir: desktopDir,
+      portalRequest: (request) => {
+        requests.push(request);
+        const answer = answers[Math.min(requests.length, answers.length) - 1];
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+    });
+    const stateFile = path.join(configHome, 'OnlyKey', 'flatpak-autostart.json');
+    const state = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    return { auto, requests, home, stateFile, state };
+  }
+
+  it('asks the Background portal to enable autostart and remembers the answer', async () => {
+    const { auto, requests, home, state } = setup();
+    expect(await auto.isEnabled()).toBe(false);
+    expect(await auto.enable()).toEqual({ changed: true, enabled: true });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].autostart).toBe(true);
+    expect(requests[0].commandline).toEqual(['start-onlykey-app', '--hidden', '--onlykey-autostart']);
+    expect(requests[0].reason).toMatch(/log in/);
+    expect(fs.existsSync(path.join(home, '.config', 'autostart'))).toBe(false);
+    expect(state()).toEqual({ enabled: true });
+    expect(await auto.isEnabled()).toBe(true);
+    expect((await auto.repair()).enabled).toBe(true);
+  });
+
+  it('takes the launcher from the desktop file of the Flatpak it runs in', async () => {
+    const { auto, requests } = setup({ appId: 'to.crp.OnlyKey', exec: 'onlykey %U' });
+    await auto.enable();
+    expect(requests[0].commandline).toEqual(['onlykey', '--hidden', '--onlykey-autostart']);
+  });
+
+  it('sends no command line when the launcher cannot be read safely', async () => {
+    const missing = setup({ exec: null });
+    await missing.auto.enable();
+    expect(missing.requests[0]).not.toHaveProperty('commandline');
+
+    const odd = setup({ exec: '"sh" -c "rm -rf ~"' });
+    await odd.auto.enable();
+    expect(odd.requests[0]).not.toHaveProperty('commandline');
+
+    const badId = setup({ appId: 'x; rm -rf ~', exec: null });
+    await badId.auto.enable();
+    expect(badId.requests[0]).not.toHaveProperty('commandline');
+  });
+
+  it('does not report autostart as on when the portal refuses', async () => {
+    const { auto, requests, state } = setup({ answers: [REFUSED] });
+    expect(await auto.enable()).toEqual({ changed: true, enabled: false });
+    expect(requests).toHaveLength(1);
+    expect(state()).toEqual({ enabled: false });
+    expect(await auto.isEnabled()).toBe(false);
+  });
+
+  it('leaves the remembered state alone when the portal cannot be reached', async () => {
+    const { auto, stateFile } = setup({ answers: [new Error('No such interface org.freedesktop.portal.Background')] });
+    await expect(auto.enable()).rejects.toThrow(/No such interface/);
+    expect(fs.existsSync(stateFile)).toBe(false);
+    expect(await auto.isEnabled()).toBe(false);
+  });
+
+  it('asks the portal to disable autostart and remembers it', async () => {
+    const { auto, requests, state } = setup({ answers: [GRANTED, TURNED_OFF] });
+    await auto.enable();
+    expect(await auto.disable()).toEqual({ changed: true, enabled: false });
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toEqual({ autostart: false });
+    expect(state()).toEqual({ enabled: false });
+    expect(await auto.isEnabled()).toBe(false);
+  });
+
+  it('does not use the portal on Linux outside Flatpak', async () => {
+    const { auto, requests, home } = setup({ flatpak: false });
+    await auto.enable();
+    expect(requests).toHaveLength(0);
+    expect(fs.existsSync(path.join(home, '.config', 'autostart', 'OnlyKey.desktop'))).toBe(true);
+    await auto.disable();
+    expect(requests).toHaveLength(0);
   });
 });
 
