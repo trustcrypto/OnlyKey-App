@@ -50,6 +50,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="6.0.1" date="2026-12-12">
+      <url type="details">https://github.com/trustcrypto/OnlyKey-App/releases/tag/v6.0.1</url>
+      <description>
+        <ul>
+          <li>Autostart in the Flatpak is set through the desktop portal</li>
+          <li>An autostart launch stays in the tray</li>
+          <li>Password Vault is now called Post-Quantum Vault</li>
+        </ul>
+      </description>
+    </release>
     <release version="6.0.0" date="2026-11-25">
       <url type="details">https://github.com/trustcrypto/OnlyKey-App/releases/tag/v6.0.0</url>
       <description>
