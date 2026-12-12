@@ -447,6 +447,8 @@ function createLoginAutostart(options = {}) {
   const allowWrites = options.allowWrites !== false;
   const name = registrationName(execPath);
   const devMode = name === 'OnlyKey-dev';
+  const inFlatpak =
+    platform === 'linux' && (Boolean(env.FLATPAK_ID) || fileSystem.existsSync('/.flatpak-info'));
   const keys = {
     run: (options.registry && options.registry.run) || WINDOWS_RUN,
     approved: (options.registry && options.registry.approved) || WINDOWS_APPROVED,
@@ -795,6 +797,48 @@ function createLoginAutostart(options = {}) {
     });
   }
 
+  function flatpakStatePath() {
+    const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
+    return path.join(configHome, 'OnlyKey', 'flatpak-autostart.json');
+  }
+
+  function readFlatpakState() {
+    try {
+      return JSON.parse(readText(flatpakStatePath())).enabled === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function setFlatpak(enabled) {
+    const options = enabled
+      ? "{'autostart': <true>, 'background': <true>, 'commandline': <['start-onlykey-app', '--hidden', '--onlykey-autostart']>}"
+      : "{'autostart': <false>, 'background': <false>}";
+    assertRan(
+      run(
+        'gdbus',
+        [
+          'call',
+          '--session',
+          '--dest',
+          'org.freedesktop.portal.Desktop',
+          '--object-path',
+          '/org/freedesktop/portal/desktop',
+          '--method',
+          'org.freedesktop.portal.Background.RequestBackground',
+          '',
+          options,
+        ],
+        { timeout: 10000 }
+      ),
+      'gdbus RequestBackground'
+    );
+    const file = flatpakStatePath();
+    fileSystem.mkdirSync(path.dirname(file), { recursive: true });
+    fileSystem.writeFileSync(file, `${JSON.stringify({ enabled })}\n`, { mode: 0o644 });
+    return { changed: true, enabled };
+  }
+
   function repairLinux() {
     const dir = linuxDir();
     const canonical = path.join(dir, `${name}.desktop`);
@@ -830,7 +874,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return repairWindows();
       if (platform === 'darwin') return repairMac({ skipLoginItems });
-      if (platform === 'linux') return repairLinux();
+      if (platform === 'linux') return inFlatpak ? { changed: false, enabled: readFlatpakState() } : repairLinux();
       return refuse();
     });
   }
@@ -855,7 +899,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return enableWindows();
       if (platform === 'darwin') return enableMac({ skipLoginItems });
-      if (platform === 'linux') return enableLinux();
+      if (platform === 'linux') return inFlatpak ? setFlatpak(true) : enableLinux();
       return refuse();
     });
   }
@@ -866,6 +910,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return disableWindows();
       if (platform === 'darwin') return disableMac({ skipLoginItems });
+      if (platform === 'linux' && inFlatpak) return setFlatpak(false);
       if (platform === 'linux') {
         const dir = linuxDir();
         const names = new Set([`${name}.desktop`, ...linuxLegacy()]);
@@ -887,7 +932,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return windowsEnabled(readWindows());
       if (platform === 'darwin') return macEnabled();
-      if (platform === 'linux') return linuxEnabled();
+      if (platform === 'linux') return inFlatpak ? readFlatpakState() : linuxEnabled();
       return false;
     });
   }

@@ -218,20 +218,69 @@ describe('login autostart plans', () => {
         autostart.linuxExecCommand('/app/lib/OnlyKey/nw', () => false, { FLATPAK_ID: 'x; rm -rf ~' })
       ).not.toContain('flatpak run');
 
-      const auto = autostart.createLoginAutostart({
-        platform: 'linux',
-        execPath: '/app/lib/OnlyKey/nw',
-        homedir: home,
-        env,
-        fs,
-      });
-      await auto.enable();
-      const text = fs.readFileSync(path.join(home, '.config', 'autostart', 'OnlyKey.desktop'), 'utf8');
-      expect(text).toContain('Exec=flatpak run to.crp.OnlyKey --hidden --onlykey-autostart');
-      expect(await auto.isEnabled()).toBe(true);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('inside Flatpak', () => {
+  const homes = [];
+  afterEach(() => {
+    for (const home of homes.splice(0)) fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  function setup(flatpak) {
+    const home = tempHome();
+    homes.push(home);
+    const calls = [];
+    const configHome = path.join(home, 'config');
+    const auto = autostart.createLoginAutostart({
+      platform: 'linux',
+      execPath: '/app/lib/onlykey/nw',
+      homedir: home,
+      env: flatpak ? { FLATPAK_ID: 'io.onlykey.OnlyKey-App', XDG_CONFIG_HOME: configHome } : {},
+      fs,
+      run: (file, args) => {
+        calls.push({ file, args });
+        return { status: 0, stdout: "(objectpath '/r',)\n", stderr: '' };
+      },
+    });
+    return { auto, calls, home, stateFile: path.join(configHome, 'OnlyKey', 'flatpak-autostart.json') };
+  }
+
+  it('enables autostart through the Background portal and remembers it', async () => {
+    const { auto, calls, home, stateFile } = setup(true);
+    await auto.enable();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].file).toBe('gdbus');
+    expect(calls[0].args).toContain('org.freedesktop.portal.Background.RequestBackground');
+    expect(calls[0].args.at(-1)).toContain("'autostart': <true>");
+    expect(calls[0].args.at(-1)).toContain("'background': <true>");
+    expect(calls[0].args.at(-1)).toContain("<['start-onlykey-app', '--hidden', '--onlykey-autostart']>");
+    expect(fs.existsSync(path.join(home, '.config', 'autostart'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(stateFile, 'utf8'))).toEqual({ enabled: true });
+    expect(await auto.isEnabled()).toBe(true);
+    expect((await auto.repair()).enabled).toBe(true);
+  });
+
+  it('disables autostart with both portal flags false and remembers it', async () => {
+    const { auto, calls, stateFile } = setup(true);
+    await auto.enable();
+    await auto.disable();
+    expect(calls).toHaveLength(2);
+    expect(calls[1].args.at(-1)).toBe("{'autostart': <false>, 'background': <false>}");
+    expect(JSON.parse(fs.readFileSync(stateFile, 'utf8'))).toEqual({ enabled: false });
+    expect(await auto.isEnabled()).toBe(false);
+  });
+
+  it('does not call gdbus on Linux outside Flatpak', async () => {
+    const { auto, calls, home } = setup(false);
+    await auto.enable();
+    expect(calls).toHaveLength(0);
+    expect(fs.existsSync(path.join(home, '.config', 'autostart', 'OnlyKey.desktop'))).toBe(true);
+    await auto.disable();
+    expect(calls).toHaveLength(0);
   });
 });
 
