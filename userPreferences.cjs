@@ -18,16 +18,50 @@ function defaultForKey(_key) {
   return true;
 }
 
+function usable(storage) {
+  return !!storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function';
+}
+
+/**
+ * The page's localStorage, or null when there is none.
+ *
+ * The desktop shell files are loaded with require() and run in NW.js's Node
+ * context. From Node 25 (NW.js 0.106) Node has a `localStorage` global of its
+ * own, so a bare `localStorage` here is no longer the browser's: values the
+ * shell wrote never reached the React app, and an autostart launch that
+ * should stay in the tray opened its window. Take the storage from the window
+ * so the shell and the page always share one.
+ */
+function pageStorage() {
+  try {
+    if (typeof nw !== 'undefined') {
+      const win = nw.Window.get();
+      const storage = win && win.window && win.window.localStorage;
+      if (usable(storage)) return storage;
+    }
+  } catch {
+    // no window yet
+  }
+  try {
+    if (typeof localStorage !== 'undefined' && usable(localStorage)) return localStorage;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 function readPreference(key) {
-  if (typeof localStorage === 'undefined') return defaultForKey(key);
-  const value = localStorage.getItem(key);
+  const storage = pageStorage();
+  if (!storage) return defaultForKey(key);
+  const value = storage.getItem(key);
   if (value === null) return defaultForKey(key);
   return getBoolean(value);
 }
 
 function writePreference(key, value) {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(key, getBooleanString(getBoolean(value)));
+  const storage = pageStorage();
+  if (!storage) return;
+  storage.setItem(key, getBooleanString(getBoolean(value)));
 }
 
 class UserPreferences {
@@ -88,3 +122,4 @@ class UserPreferences {
 }
 
 module.exports = new UserPreferences();
+module.exports.pageStorage = pageStorage;

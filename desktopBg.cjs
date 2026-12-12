@@ -13,6 +13,10 @@ const os = require('os');
 const userPreferences = require('./userPreferences.cjs');
 const { createLoginAutostart, loginItemLeftover } = require('./loginAutostart.cjs');
 
+// The page's localStorage. A bare `localStorage` in this file is Node's own on
+// newer NW.js; see pageStorage() in userPreferences.cjs.
+const pageStorage = userPreferences.pageStorage;
+
 const SUPPRESS_SHOW_KEY = 'onlykeySuppressShow';
 const LOGIN_ITEM_EXPLAINED_KEY = 'onlykey.loginItemAccessExplained';
 const LOGIN_ITEM_DENIED_NOTICE_KEY = 'onlykey.loginItemDeniedNoticeShown';
@@ -160,8 +164,8 @@ function clearTrayArtifacts() {
   }
 
   try {
-    localStorage.removeItem('onlykeyTrayReady');
-    localStorage.removeItem(SUPPRESS_SHOW_KEY);
+    pageStorage().removeItem('onlykeyTrayReady');
+    pageStorage().removeItem(SUPPRESS_SHOW_KEY);
   } catch {
     // ignore
   }
@@ -250,7 +254,7 @@ function macLoginItemFollowUp(userSet, preferenceOn, agentEnabled) {
 
 function loginItemAccessExplained() {
   try {
-    return localStorage.getItem(LOGIN_ITEM_EXPLAINED_KEY) === '1';
+    return pageStorage().getItem(LOGIN_ITEM_EXPLAINED_KEY) === '1';
   } catch {
     return false;
   }
@@ -258,7 +262,7 @@ function loginItemAccessExplained() {
 
 function markLoginItemAccessExplained() {
   try {
-    localStorage.setItem(LOGIN_ITEM_EXPLAINED_KEY, '1');
+    pageStorage().setItem(LOGIN_ITEM_EXPLAINED_KEY, '1');
   } catch {
     // ignore
   }
@@ -426,7 +430,7 @@ function waitForPageHost(name, timeoutMs = 10000) {
 
 function loginItemDeniedNoticeShown() {
   try {
-    return localStorage.getItem(LOGIN_ITEM_DENIED_NOTICE_KEY) === '1';
+    return pageStorage().getItem(LOGIN_ITEM_DENIED_NOTICE_KEY) === '1';
   } catch {
     return false;
   }
@@ -446,7 +450,7 @@ async function reportLeftoverLoginItems(outcome) {
   state.loginItemLeftoverShown = true;
   if (kind === 'denied') {
     try {
-      localStorage.setItem(LOGIN_ITEM_DENIED_NOTICE_KEY, '1');
+      pageStorage().setItem(LOGIN_ITEM_DENIED_NOTICE_KEY, '1');
     } catch {
       // ignore
     }
@@ -552,8 +556,8 @@ function markTrayReady(ready) {
   }
 
   try {
-    if (ready) localStorage.setItem('onlykeyTrayReady', '1');
-    else localStorage.removeItem('onlykeyTrayReady');
+    if (ready) pageStorage().setItem('onlykeyTrayReady', '1');
+    else pageStorage().removeItem('onlykeyTrayReady');
   } catch {
     // ignore
   }
@@ -586,8 +590,8 @@ function setSuppressShow(value) {
   }
 
   try {
-    if (value) localStorage.setItem(SUPPRESS_SHOW_KEY, '1');
-    else localStorage.removeItem(SUPPRESS_SHOW_KEY);
+    if (value) pageStorage().setItem(SUPPRESS_SHOW_KEY, '1');
+    else pageStorage().removeItem(SUPPRESS_SHOW_KEY);
   } catch {
     // ignore
   }
@@ -595,8 +599,9 @@ function setSuppressShow(value) {
 
 function readCloseToTray() {
   try {
-    if (typeof localStorage !== 'undefined') {
-      const value = localStorage.getItem('closeToTray');
+    const storage = pageStorage();
+    if (storage) {
+      const value = storage.getItem('closeToTray');
       if (value !== null) return value !== 'false';
     }
   } catch {
@@ -970,7 +975,7 @@ function isHiddenLaunchCommand(cmdline) {
 
 function localSuppressShow() {
   try {
-    return localStorage.getItem(SUPPRESS_SHOW_KEY) === '1';
+    return pageStorage().getItem(SUPPRESS_SHOW_KEY) === '1';
   } catch {
     return false;
   }
@@ -1536,7 +1541,7 @@ function getTestState() {
     windowHidden: !!(win && !win.isVisible),
     suppressStored: (() => {
       try {
-        return localStorage.getItem(SUPPRESS_SHOW_KEY);
+        return pageStorage().getItem(SUPPRESS_SHOW_KEY);
       } catch {
         return null;
       }
