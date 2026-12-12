@@ -81,7 +81,7 @@ describe('macOS app.nw allowlist', () => {
 describe('universal NW.js merge helpers', () => {
   it('parses the pinned NW.js version and official zip URLs', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-    expect(officialNwVersion(pkg)).toBe('0.104.1');
+    expect(officialNwVersion(pkg)).toBe('0.121.0');
     expect(officialNwVersion({ dependencies: { nw: '^0.104.1' } })).toBe('0.104.1');
     expect(officialZipUrl('0.104.1', 'arm64')).toBe(
       'https://dl.nwjs.io/v0.104.1/nwjs-v0.104.1-osx-arm64.zip'

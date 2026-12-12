@@ -66,7 +66,7 @@ describe('desktop bootstrap static checks', () => {
     expect(pkg['bg-script']).toBeUndefined();
     expect(pkg.window?.inject_js_start).toBe('desktopInject.js');
     expect(pkg.window?.show).toBe(false);
-    expect(pkg.devDependencies?.nw).toBe('0.104.1');
+    expect(pkg.devDependencies?.nw).toBe('0.121.0');
     expect(pkg.scripts?.['verify:tray']).toBe('node scripts/verify-tray.mjs');
     expect(fs.existsSync(path.join(rootDir, 'desktopBg.cjs'))).toBe(true);
     expect(fs.existsSync(path.join(rootDir, 'desktopInject.js'))).toBe(true);
