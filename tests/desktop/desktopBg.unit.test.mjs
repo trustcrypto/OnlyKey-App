@@ -424,6 +424,72 @@ describe('desktopBg.cjs unit', () => {
     expect(win.show).not.toHaveBeenCalled();
   });
 
+  // From Node 25 (NW.js 0.106) a bare `localStorage` in the shell's Node
+  // context is Node's own: an object without methods on Node 25, undefined on
+  // Node 26. The shell has to use the window's storage, which the page reads.
+  describe.each([
+    ['an object without methods (Node 25)', {}],
+    ['undefined (Node 26)', undefined],
+  ])('when the Node localStorage global is %s', (_label, nodeGlobal) => {
+    function pageAndNodeStorage(win) {
+      const pageStore = localStorage;
+      win.window.localStorage = pageStore;
+      vi.stubGlobal('localStorage', nodeGlobal);
+      return pageStore;
+    }
+
+    it('records a hidden launch where the page can read it', () => {
+      const { win } = createNwMock({ argv: ['--onlykey-desktop-test', '--hidden'] });
+      const pageStore = pageAndNodeStorage(win);
+      const desktop = loadDesktopModule();
+      desktop.start();
+
+      expect(desktop.launchedHiddenToTray()).toBe(true);
+      expect(win.hide).toHaveBeenCalled();
+      expect(pageStore.getItem('onlykeySuppressShow')).toBe('1');
+      expect(desktop.shouldKeepWindowHidden()).toBe(true);
+      expect(win.show).not.toHaveBeenCalled();
+    });
+
+    it('reads and writes the hide-to-tray state in the page storage', () => {
+      const { win, listeners } = createNwMock();
+      const pageStore = pageAndNodeStorage(win);
+      pageStore.setItem('closeToTray', 'true');
+      const desktop = loadDesktopModule();
+      desktop.start();
+
+      listeners.get('close').call(win);
+      expect(win.hide).toHaveBeenCalledTimes(1);
+      expect(pageStore.getItem('onlykeySuppressShow')).toBe('1');
+    });
+
+    it('shares tray preferences with the page', () => {
+      const { win } = createNwMock();
+      const pageStore = pageAndNodeStorage(win);
+      pageStore.setItem('autoUpdate', 'false');
+      loadDesktopModule();
+      const preferences = require(path.join(rootDir, 'userPreferences.cjs'));
+
+      expect(preferences.pageStorage()).toBe(pageStore);
+      expect(preferences.autoUpdate).toBe(false);
+      preferences.autoLaunch = false;
+      expect(pageStore.getItem('autoLaunch')).toBe('false');
+    });
+  });
+
+  it('falls back to defaults when there is no usable storage at all', () => {
+    createNwMock();
+    vi.stubGlobal('localStorage', undefined);
+    loadDesktopModule();
+    const preferences = require(path.join(rootDir, 'userPreferences.cjs'));
+
+    expect(preferences.pageStorage()).toBeNull();
+    expect(preferences.autoUpdate).toBe(true);
+    expect(() => {
+      preferences.autoLaunch = false;
+    }).not.toThrow();
+  });
+
   it('registers autostart outside the test process and stays hidden for --onlykey-autostart', async () => {
     const childProcess = require('child_process');
     const spy = vi.spyOn(childProcess, 'spawnSync');
