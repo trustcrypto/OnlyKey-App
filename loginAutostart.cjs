@@ -19,14 +19,17 @@
  *            only while the window is visible. Pass skipLoginItems to leave
  *            them in place (a hidden autostart launch does this).
  *   Linux    ~/.config/autostart/OnlyKey.desktop via onlykey-launch --hidden.
- *            Inside Flatpak the entry runs `flatpak run <app id>` on the host,
- *            since /app paths only exist in the sandbox.
+ *            Inside Flatpak the sandbox cannot write that folder, so the
+ *            entry is requested from the XDG Background portal
+ *            (flatpakPortal.cjs), which writes it on the host. The portal's
+ *            answer is remembered in flatpak-autostart.json.
  */
 'use strict';
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { requestBackground } = require('./flatpakPortal.cjs');
 const WINDOWS_RUN = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const WINDOWS_APPROVED =
   'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
@@ -447,6 +450,10 @@ function createLoginAutostart(options = {}) {
   const allowWrites = options.allowWrites !== false;
   const name = registrationName(execPath);
   const devMode = name === 'OnlyKey-dev';
+  const inFlatpak =
+    platform === 'linux' && (Boolean(env.FLATPAK_ID) || fileSystem.existsSync('/.flatpak-info'));
+  const portalRequest = options.portalRequest || requestBackground;
+  const flatpakDesktopDir = options.flatpakDesktopDir || '/app/share/applications';
   const keys = {
     run: (options.registry && options.registry.run) || WINDOWS_RUN,
     approved: (options.registry && options.registry.approved) || WINDOWS_APPROVED,
@@ -795,6 +802,65 @@ function createLoginAutostart(options = {}) {
     });
   }
 
+  function flatpakStatePath() {
+    const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
+    return path.join(configHome, 'OnlyKey', 'flatpak-autostart.json');
+  }
+
+  function readFlatpakState() {
+    try {
+      return JSON.parse(readText(flatpakStatePath())).enabled === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function writeFlatpakState(enabled) {
+    const file = flatpakStatePath();
+    fileSystem.mkdirSync(path.dirname(file), { recursive: true });
+    fileSystem.writeFileSync(file, `${JSON.stringify({ enabled })}\n`, { mode: 0o644 });
+  }
+
+  function flatpakAppId() {
+    if (env.FLATPAK_ID) return String(env.FLATPAK_ID);
+    const match = readText('/.flatpak-info').match(/^name=(.+)$/m);
+    return match ? match[1].trim() : '';
+  }
+
+  /**
+   * The command the autostart entry should run. The launcher differs between
+   * Flatpak builds of this app, so it is read from the Exec line of the
+   * build's own desktop file. Returns null when it cannot be read; the portal
+   * then falls back to that desktop file, which opens the window at login.
+   */
+  function flatpakCommandline() {
+    const id = flatpakAppId();
+    if (!/^[A-Za-z0-9_.-]+$/.test(id)) return null;
+    const exec = desktopExecLine(readText(path.join(flatpakDesktopDir, `${id}.desktop`)));
+    const command = exec.split(/\s+/)[0];
+    if (!/^[A-Za-z0-9_./-]+$/.test(command)) return null;
+    return [command, '--hidden', '--onlykey-autostart'];
+  }
+
+  /**
+   * Autostart is on only when the portal says so. A refusal (for example the
+   * app is not allowed to run in the background) answers with autostart false,
+   * and the remembered state follows the answer, not the request.
+   */
+  function setFlatpak(enabled) {
+    const request = { autostart: enabled };
+    if (enabled) {
+      request.reason = 'Start OnlyKey in the tray when you log in';
+      const commandline = flatpakCommandline();
+      if (commandline) request.commandline = commandline;
+    }
+    return Promise.resolve(portalRequest(request)).then((answer) => {
+      const active = Boolean(answer && answer.results && answer.results.autostart === true);
+      writeFlatpakState(active);
+      return { changed: true, enabled: active };
+    });
+  }
+
   function repairLinux() {
     const dir = linuxDir();
     const canonical = path.join(dir, `${name}.desktop`);
@@ -830,7 +896,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return repairWindows();
       if (platform === 'darwin') return repairMac({ skipLoginItems });
-      if (platform === 'linux') return repairLinux();
+      if (platform === 'linux') return inFlatpak ? { changed: false, enabled: readFlatpakState() } : repairLinux();
       return refuse();
     });
   }
@@ -855,7 +921,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return enableWindows();
       if (platform === 'darwin') return enableMac({ skipLoginItems });
-      if (platform === 'linux') return enableLinux();
+      if (platform === 'linux') return inFlatpak ? setFlatpak(true) : enableLinux();
       return refuse();
     });
   }
@@ -866,6 +932,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return disableWindows();
       if (platform === 'darwin') return disableMac({ skipLoginItems });
+      if (platform === 'linux' && inFlatpak) return setFlatpak(false);
       if (platform === 'linux') {
         const dir = linuxDir();
         const names = new Set([`${name}.desktop`, ...linuxLegacy()]);
@@ -887,7 +954,7 @@ function createLoginAutostart(options = {}) {
     return Promise.resolve().then(() => {
       if (platform === 'win32') return windowsEnabled(readWindows());
       if (platform === 'darwin') return macEnabled();
-      if (platform === 'linux') return linuxEnabled();
+      if (platform === 'linux') return inFlatpak ? readFlatpakState() : linuxEnabled();
       return false;
     });
   }
