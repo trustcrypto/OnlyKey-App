@@ -5,6 +5,8 @@ import {
   NEXTKEY_AFTER_OTP_OPTIONS,
   MFA_TYPE_GOOGLE_AUTH,
   MFA_TYPE_YUBI_OTP,
+  HMAC_CHALLENGE_PRESS_REQUIRED,
+  HMAC_CHALLENGE_NO_PRESS,
   deviceTypeFromProductId,
 } from '../firmwareConstants';
 import { DeviceType } from '../types';
@@ -29,6 +31,11 @@ describe('firmwareConstants', () => {
   it('maps USB PID 0xB001 to bootloader', () => {
     expect(deviceTypeFromProductId(0xb001)).toBe(DeviceType.BOOTLOADER);
     expect(deviceTypeFromProductId(0x0486)).toBe(DeviceType.CLASSIC);
+  });
+
+  it('encodes HMAC challenge mode as firmware field 26 bytes', () => {
+    expect(HMAC_CHALLENGE_PRESS_REQUIRED).toBe(0);
+    expect(HMAC_CHALLENGE_NO_PRESS).toBe(1);
   });
 
   it('encodes TFATYPE as firmware MFA first-byte codes', () => {

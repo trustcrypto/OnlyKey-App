@@ -48,6 +48,7 @@ export interface DeviceClient {
   setLockButton(button: number): Promise<void>;
   setDerivedChallengeMode(mode: number): Promise<void>;
   setStoredChallengeMode(mode: number): Promise<void>;
+  /** Field 26: 0 = button press required (default); 1 = no physical presence required. */
   setHmacChallengeMode(mode: number): Promise<void>;
   setWebAgentDeriveMode(mode: number): Promise<void>;
   setWebcryptPolicy(policy: number): Promise<void>;

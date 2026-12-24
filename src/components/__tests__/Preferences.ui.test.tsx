@@ -97,7 +97,10 @@ describe('Preferences page', () => {
     expect(device.setModKeyMode).toHaveBeenCalledWith(1);
     await user.click(noButtons[0]);
     expect(device.setModKeyMode).toHaveBeenCalledWith(0);
-    await user.click(yesButtons[1]);
+    const hmacRow = screen.getByText('HMAC User Input Mode').closest('section')!;
+    await user.click(within(hmacRow).getByRole('button', { name: /^yes$/i }));
+    expect(device.setHmacChallengeMode).toHaveBeenCalledWith(0);
+    await user.click(within(hmacRow).getByRole('button', { name: /^no$/i }));
     expect(device.setHmacChallengeMode).toHaveBeenCalledWith(1);
     await user.click(screen.getByRole('button', { name: /lock backup key/i }));
     expect(device.setBackupKeyMode).toHaveBeenCalledWith(1);

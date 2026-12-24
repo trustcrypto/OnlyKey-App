@@ -81,6 +81,14 @@ export const WIPE_MODES = [
 export const WIPE_MODE_FULL = 2;
 
 /**
+ * HMAC_CHALLENGE_MODE field (26): firmware hmac_challengemode (okcore.cpp).
+ * 0 = button press required (default); 1 = no physical presence required.
+ * Derived/stored challenge modes use 1 for button press, so this field is easy to invert.
+ */
+export const HMAC_CHALLENGE_PRESS_REQUIRED = 0;
+export const HMAC_CHALLENGE_NO_PRESS = 1;
+
+/**
  * TFATYPE field (8): firmware stores buffer[7] as a 1-byte MFA type (okcore.h).
  * Old app sent radio strings ("googleAuthOtp" / "YubikeyOtp"); only the first byte is stored.
  */
