@@ -1165,6 +1165,7 @@ export class OnlyKeyDevice extends TypedEmitter implements DeviceClient {
     );
   }
 
+  /** Field 26: 0 = button press required (default); 1 = no physical presence required. */
   public async setHmacChallengeMode(mode: number): Promise<void> {
     await this.sendRequest(
       MessageID.OKSETSLOT, 'XX', FieldID.HMAC_CHALLENGE_MODE, [mode], 10000,

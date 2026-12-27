@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { useDeviceStore } from '../store/useDeviceStore';
-import { KEYBOARD_LAYOUTS, KEYBOARD_LAYOUT_LABELS, WIPE_MODE_FULL, firmwareAtLeast } from '../api/device/firmwareConstants';
+import {
+  KEYBOARD_LAYOUTS,
+  KEYBOARD_LAYOUT_LABELS,
+  WIPE_MODE_FULL,
+  HMAC_CHALLENGE_PRESS_REQUIRED,
+  HMAC_CHALLENGE_NO_PRESS,
+  firmwareAtLeast,
+} from '../api/device/firmwareConstants';
 import { SYSADMIN_MODE_PREF_HINT } from '../data/configMode';
 import { TOOLTIPS } from '../data/tooltips';
 import { CautionButton, SetButton } from './ui/forms';
@@ -235,10 +242,11 @@ const Preferences: React.FC = () => {
         tooltip={TOOLTIPS.hmacMode}
         description="Require a button press for HMAC challenge-response operations?"
       >
-        <SetButton disabled={busy} onClick={() => run('HMAC mode', () => device.setHmacChallengeMode(1))}>
+        {/* Field 26: 0 requires a press; 1 skips it. Yes/No follow the question above. */}
+        <SetButton disabled={busy} onClick={() => run('HMAC mode', () => device.setHmacChallengeMode(HMAC_CHALLENGE_PRESS_REQUIRED))}>
           Yes
         </SetButton>
-        <SetButton disabled={busy} onClick={() => run('HMAC mode', () => device.setHmacChallengeMode(0))}>
+        <SetButton disabled={busy} onClick={() => run('HMAC mode', () => device.setHmacChallengeMode(HMAC_CHALLENGE_NO_PRESS))}>
           No
         </SetButton>
       </PrefRow>

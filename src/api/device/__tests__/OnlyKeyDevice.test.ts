@@ -422,6 +422,22 @@ describe('OnlyKeyDevice', () => {
     await expect(device.setModKeyMode(1)).rejects.toThrow(/config mode/i);
   });
 
+  it('writes HMAC challenge mode as a global OKSETSLOT field 26 byte', async () => {
+    const transport = new MockTransport({ deviceType: 'classic', startLocked: false });
+    const device = new OnlyKeyDevice(transport);
+    await device.connect({ vendorId: 0x16c0, productId: 0x0486 });
+    transport.sentPackets.length = 0;
+
+    await device.setHmacChallengeMode(0);
+    await device.setHmacChallengeMode(1);
+
+    const sets = transport.sentPackets.filter((p) => p[4] === MessageID.OKSETSLOT);
+    expect(sets.map((p) => [p[5], p[6], p[7]])).toEqual([
+      [GLOBAL_SLOT, FieldID.HMAC_CHALLENGE_MODE, 0],
+      [GLOBAL_SLOT, FieldID.HMAC_CHALLENGE_MODE, 1],
+    ]);
+  });
+
   it('writes fields 30 and 31 as global OKSETSLOT requests', async () => {
     const transport = new MockTransport({ deviceType: 'classic', startLocked: false });
     const device = new OnlyKeyDevice(transport);
