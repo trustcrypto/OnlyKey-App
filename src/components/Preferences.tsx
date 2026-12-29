@@ -32,6 +32,9 @@ const WEB_AGENT_CHOICES: Choice[] = [
 ];
 // Field 31: bit 0 lets the web app use stored keys, bit 1 turns off the FIDO2
 // extension. 0x03 is not offered: with bit 1 set, bit 0 means nothing.
+// Bit 2 (firmware 3.1.2+) lets FIDO2 hmac-secret answer without a touch; it is
+// in the same byte, so it is saved together with the choice below.
+const WEBCRYPT_SILENT_HMAC_SECRET = 0x04;
 const WEBCRYPT_CHOICES: Choice[] = [
   { value: 0x01, label: 'Stored and derived keys', tooltip: TOOLTIPS.webcryptStored },
   { value: 0x00, label: 'Derived keys only', tooltip: TOOLTIPS.webcryptDerivedOnly },
@@ -83,6 +86,7 @@ const Preferences: React.FC = () => {
   const [storedInput, setStoredInput] = useState<number | null>(null);
   const [webAgentInput, setWebAgentInput] = useState<number | null>(null);
   const [webcryptPolicy, setWebcryptPolicy] = useState<number | null>(null);
+  const [silentHmacSecret, setSilentHmacSecret] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -273,6 +277,7 @@ const Preferences: React.FC = () => {
   // Fields 30 and 31 exist only on firmware 3.1.0 and later; older firmware
   // gives no reply to them, so the request would only time out.
   const has310 = firmwareAtLeast(version, 3, 1, 0);
+  const has312 = firmwareAtLeast(version, 3, 1, 2);
   const inputModeWrites: { name: string; write: () => Promise<void> }[] = [];
   if (derivedInput !== null) {
     inputModeWrites.push({ name: 'SSH/GPG derived keys', write: () => device.setDerivedChallengeMode(derivedInput) });
@@ -349,6 +354,7 @@ const Preferences: React.FC = () => {
             <em>
               What the OnlyKey web app is allowed to do. The app cannot read the current setting, so nothing is
               written until you choose one.
+              {has312 && ' The hmac-secret option below is saved with it, so check it again if you use it.'}
             </em>
           }
         >
@@ -359,9 +365,30 @@ const Preferences: React.FC = () => {
             onChange={setWebcryptPolicy}
             choices={WEBCRYPT_CHOICES}
           />
+          {has312 && (
+            <div className="pref-choice-row">
+              <label className="pref-choice">
+                <input
+                  type="checkbox"
+                  checked={silentHmacSecret}
+                  onChange={(e) => setSilentHmacSecret(e.target.checked)}
+                  className="ok-control"
+                />
+                Allow FIDO2 hmac-secret without a button press
+              </label>
+              <HelpTip tooltip={TOOLTIPS.silentHmacSecret.text} />
+            </div>
+          )}
           <SetButton
             disabled={busy || webcryptPolicy === null}
-            onClick={() => webcryptPolicy !== null && run('Webcrypt access', () => device.setWebcryptPolicy(webcryptPolicy))}
+            onClick={() =>
+              webcryptPolicy !== null &&
+              run('Webcrypt access', () =>
+                device.setWebcryptPolicy(
+                  webcryptPolicy | (has312 && silentHmacSecret ? WEBCRYPT_SILENT_HMAC_SECRET : 0),
+                ),
+              )
+            }
           >
             Save Webcrypt Access
           </SetButton>
