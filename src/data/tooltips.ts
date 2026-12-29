@@ -61,6 +61,9 @@ export const TOOLTIPS = {
   webcryptDerivedOnly: {
     text: 'The web app can use derived keys only. Derived keys are label-scoped and reproducible; the keys stored on this OnlyKey stay out of its reach.',
   },
+  silentHmacSecret: {
+    text: 'FIDO2 hmac-secret (used to unlock LUKS disks, KeePassXC and age files with a FIDO2 key) normally needs a button press. Check this only for a tool that must unlock without a touch, such as systemd-cryptenroll --fido2-with-user-presence=no. While it is set, any program on this computer can get those secrets from the unlocked key without a press. Firmware 3.1.2 or later.',
+  },
   webcryptOff: {
     text: 'Turns off the OnlyKey FIDO2 extension, so the web app cannot reach this key at all, derived keys included. If you turned it off on older firmware, it stays off until you save a choice here.',
   },

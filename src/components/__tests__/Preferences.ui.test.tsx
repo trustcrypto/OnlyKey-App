@@ -188,6 +188,32 @@ describe('Preferences page', () => {
     expect(device.setWebcryptPolicy).toHaveBeenLastCalledWith(0x01);
   });
 
+  it('saves the hmac-secret touch option in the same byte on 3.1.2', async () => {
+    const user = userEvent.setup();
+    const device = createMockDeviceClient();
+    seedDeviceStore({ device, version: 'v3.1.2-prodc' });
+    renderWithProviders(<Preferences />);
+    await user.click(screen.getByRole('tab', { name: 'Advanced' }));
+
+    const save = screen.getByRole('button', { name: /save webcrypt access/i });
+    const group = screen.getByRole('group', { name: /^The web app can use/ });
+    await user.click(within(group).getByRole('radio', { name: /^Stored and derived keys/ }));
+    await user.click(save);
+    expect(device.setWebcryptPolicy).toHaveBeenLastCalledWith(0x01);
+    await user.click(screen.getByRole('checkbox', { name: /hmac-secret without a button press/i }));
+    await user.click(save);
+    expect(device.setWebcryptPolicy).toHaveBeenLastCalledWith(0x05);
+  });
+
+  it('does not offer the hmac-secret touch option before 3.1.2', async () => {
+    const user = userEvent.setup();
+    const device = createMockDeviceClient();
+    seedDeviceStore({ device, version: 'v3.1.1-prodc' });
+    renderWithProviders(<Preferences />);
+    await user.click(screen.getByRole('tab', { name: 'Advanced' }));
+    expect(screen.queryByRole('checkbox', { name: /hmac-secret without a button press/i })).toBeNull();
+  });
+
   it('offers only the derived and stored settings on firmware before 3.1.0', async () => {
     const user = userEvent.setup();
     const device = createMockDeviceClient();
