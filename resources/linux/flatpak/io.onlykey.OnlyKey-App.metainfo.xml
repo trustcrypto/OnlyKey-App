@@ -50,6 +50,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="6.0.2" date="2026-12-30">
+      <url type="details">https://github.com/trustcrypto/OnlyKey-App/releases/tag/v6.0.2</url>
+      <description>
+        <ul>
+          <li>Option to allow FIDO2 hmac-secret without a button press (firmware 3.1.2)</li>
+          <li>The HMAC button-press preference is saved correctly</li>
+          <li>Slot delay fields can be typed into again</li>
+        </ul>
+      </description>
+    </release>
     <release version="6.0.1" date="2026-12-12">
       <url type="details">https://github.com/trustcrypto/OnlyKey-App/releases/tag/v6.0.1</url>
       <description>

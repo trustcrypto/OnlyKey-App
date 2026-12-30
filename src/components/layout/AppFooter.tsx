@@ -2,7 +2,7 @@ import React from 'react';
 import { useDeviceStore } from '../../store/useDeviceStore';
 import { connectedDeviceLabel } from '../../data/deviceProduct';
 
-const APP_VERSION = '6.0.1';
+const APP_VERSION = '6.0.2';
 
 const AppFooter: React.FC = () => {
   const {
