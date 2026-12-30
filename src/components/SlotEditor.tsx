@@ -404,11 +404,22 @@ const DelayRow: React.FC<{
     <input
       type="text"
       inputMode="numeric"
-      maxLength={1}
       value={form[id]}
+      onFocus={(e) => e.target.select()}
+      onClick={(e) => e.currentTarget.select()}
       onChange={(e) => {
-        const v = e.target.value.replace(/\D/g, '').slice(0, 1);
-        if (v === '' || (parseInt(v, 10) >= 0 && parseInt(v, 10) <= 9)) update(id, v || '0');
+        // Keep the digit just typed: with "0" in the box, typing 5 on either
+        // side gives "05" or "50", and the new digit is the one that is not
+        // the old value. Backspace leaves the box empty until it loses focus.
+        const digits = e.target.value.replace(/\D/g, '');
+        if (digits.length <= 1) {
+          update(id, digits);
+          return;
+        }
+        update(id, digits[0] === form[id] ? digits[digits.length - 1] : digits[0]);
+      }}
+      onBlur={() => {
+        if (form[id] === '') update(id, '0');
       }}
       className={NARROW}
       aria-label={`Delay ${context}`}

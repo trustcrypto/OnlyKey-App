@@ -68,9 +68,9 @@ export async function saveSlotConfig(
     await device.setSlot(slotId, FieldID.PASSWORD, form.password);
   }
 
-  if (enabled.delay1) await device.setSlot(slotId, FieldID.DELAY1, form.delay1);
-  if (enabled.delay2) await device.setSlot(slotId, FieldID.DELAY2, form.delay2);
-  if (enabled.delay3) await device.setSlot(slotId, FieldID.DELAY3, form.delay3);
+  if (enabled.delay1) await device.setSlot(slotId, FieldID.DELAY1, form.delay1 || '0');
+  if (enabled.delay2) await device.setSlot(slotId, FieldID.DELAY2, form.delay2 || '0');
+  if (enabled.delay3) await device.setSlot(slotId, FieldID.DELAY3, form.delay3 || '0');
 
   if (enabled.nextKey4) await device.setSlot(slotId, FieldID.NEXTKEY4, form.nextKey4);
   if (enabled.nextKey1) await device.setSlot(slotId, FieldID.NEXTKEY1, form.nextKey1);

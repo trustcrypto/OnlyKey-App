@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SlotEditor from '../SlotEditor';
 import { DeviceType } from '../../api/device/types';
@@ -155,6 +155,57 @@ describe('SlotEditor', () => {
       2,
       expect.objectContaining({ delay1: false, password: false }),
       expect.objectContaining({ delay1: '0', password: '', label: 'GitHub' }),
+    );
+  });
+
+  it('lets a delay be changed by typing, with or without selecting the 0 first', async () => {
+    const user = userEvent.setup();
+    seedDeviceStore({
+      device: createMockDeviceClient(),
+      deviceType: DeviceType.CLASSIC,
+      devicePinSet: true,
+      selectedSlotId: 1,
+      labels: { 1: 'Gmail' },
+    });
+    renderWithProviders(<SlotEditor />);
+
+    const editor = screen.getByTestId('slot-editor');
+    await user.click(within(editor).getByRole('tab', { name: /full configuration/i }));
+    await user.click(within(editor).getByRole('checkbox', { name: /delay after url/i }));
+    await user.click(within(editor).getByRole('checkbox', { name: /delay after username/i }));
+    const url = within(editor).getByRole('textbox', { name: /delay after url/i });
+    const username = within(editor).getByRole('textbox', { name: /delay after username/i });
+
+    // Click puts the cursor in, then type: replaces the 0.
+    await user.click(url);
+    await user.keyboard('5');
+    expect(url).toHaveValue('5');
+
+    // Cursor at the end of the 0 without the selection: still takes the new digit.
+    act(() => {
+      username.focus();
+      (username as HTMLInputElement).setSelectionRange(1, 1);
+    });
+    await user.keyboard('7');
+    expect(username).toHaveValue('7');
+
+    // Backspace empties the box; leaving it empty puts the 0 back.
+    await user.click(username);
+    await user.keyboard('{Backspace}');
+    expect(username).toHaveValue('');
+    await user.keyboard('3');
+    expect(username).toHaveValue('3');
+    await user.click(url);
+    await user.keyboard('{Backspace}');
+    await user.tab();
+    expect(url).toHaveValue('0');
+
+    await user.click(within(editor).getByRole('button', { name: /set slot/i }));
+    expect(slotConfigService.saveSlotConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      expect.objectContaining({ delay1: true, delay2: true }),
+      expect.objectContaining({ delay1: '0', delay2: '3' }),
     );
   });
 
