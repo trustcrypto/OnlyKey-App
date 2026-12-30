@@ -11,9 +11,9 @@ import { PrefRow } from './ui/PrefRow';
 
 function appVersion(): string {
   try {
-    return readLocalAppPackage().version || '6.0.1';
+    return readLocalAppPackage().version || '6.0.2';
   } catch {
-    return '6.0.1';
+    return '6.0.2';
   }
 }
 
