@@ -20,13 +20,23 @@ const Keys: React.FC = () => {
   const [pemKey, setPemKey] = useState('');
   const [passcode, setPasscode] = useState('');
   const [setAsBackup, setSetAsBackup] = useState(false);
+  const [setAsSignature, setSetAsSignature] = useState(false);
+  const [setAsDecryption, setSetAsDecryption] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyCandidates, setKeyCandidates] = useState<KeyCandidate[]>([]);
   const [showKeySelect, setShowKeySelect] = useState(false);
 
+  const manualSlot = slot !== 99;
+
   const loadPemWithOptions = async (selectedCandidateId?: string, targetSlot?: number) => {
     if (!device || !pemKey.trim()) return;
+    // Auto Load marks the keys itself. A key put in a chosen slot is only
+    // usable once it is marked for signing, decryption or backup.
+    if (manualSlot && !setAsSignature && !setAsDecryption && !setAsBackup) {
+      setError('Choose what this key is for: signature key, decryption key or backup key.');
+      return;
+    }
     setIsLoading(true);
     setError(null);
     try {
@@ -35,6 +45,8 @@ const Keys: React.FC = () => {
         passcode,
         slotChoice: slot,
         setAsBackup,
+        setAsSignature: manualSlot && setAsSignature,
+        setAsDecryption: manualSlot && setAsDecryption,
         selectedCandidateId,
         targetSlot,
       });
@@ -133,6 +145,22 @@ const Keys: React.FC = () => {
                 className="field-input mt-1 font-mono text-sm w-full"
               />
             </label>
+
+            {manualSlot && (
+              <div className="space-y-2" data-testid="key-purpose">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={setAsSignature} onChange={(e) => setSetAsSignature(e.target.checked)} className="ok-control" />
+                  <span>Set as signature key</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={setAsDecryption} onChange={(e) => setSetAsDecryption(e.target.checked)} className="ok-control" />
+                  <span>Set as decryption key</span>
+                </label>
+                <p className="text-muted text-sm">
+                  (Auto Load sets these for you. In a slot you choose, a key can only sign or decrypt once it is set for that.)
+                </p>
+              </div>
+            )}
 
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={setAsBackup} onChange={(e) => setSetAsBackup(e.target.checked)} className="ok-control" />
