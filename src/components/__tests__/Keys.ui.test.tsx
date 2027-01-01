@@ -111,10 +111,51 @@ describe('Keys page', () => {
     await user.type(screen.getByPlaceholderText(/paste pem/i), '-----BEGIN OPENSSH PRIVATE KEY-----');
     await user.type(screen.getByLabelText(/passphrase/i), 'secret');
     await user.selectOptions(screen.getByRole('combobox'), '1');
+    await user.click(screen.getByLabelText(/set as decryption key/i));
     await user.click(screen.getByRole('button', { name: /save to onlykey/i }));
     expect(await screen.findByText(/bad pem/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /wipe from onlykey/i }));
     expect(keyService.wipeKeyInSlot).not.toHaveBeenCalled();
+  });
+
+  it('offers signature and decryption only for a chosen slot, and requires a purpose there', async () => {
+    const user = userEvent.setup();
+    const device = createMockDeviceClient();
+    seedDeviceStore({ device });
+    renderWithProviders(<Keys />);
+
+    // Auto Load: no purpose boxes, nothing extra sent.
+    expect(screen.queryByLabelText(/set as signature key/i)).not.toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText(/paste pem/i), '-----BEGIN PGP PRIVATE KEY BLOCK-----');
+
+    // A chosen slot with no purpose is not sent to the device.
+    await user.selectOptions(screen.getByRole('combobox'), '4');
+    await user.click(screen.getByRole('button', { name: /save to onlykey/i }));
+    expect(await screen.findByText(/choose what this key is for/i)).toBeInTheDocument();
+    expect(keyImportService.importPemKey).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText(/set as signature key/i));
+    await user.click(screen.getByRole('button', { name: /save to onlykey/i }));
+    expect(keyImportService.importPemKey).toHaveBeenCalledWith(
+      device,
+      expect.objectContaining({ slotChoice: 4, setAsSignature: true, setAsDecryption: false }),
+    );
+    await waitFor(() => expect(screen.queryByText(/choose what this key is for/i)).not.toBeInTheDocument());
+  });
+
+  it('does not carry a purpose over to Auto Load', async () => {
+    const user = userEvent.setup();
+    seedDeviceStore({ device: createMockDeviceClient() });
+    renderWithProviders(<Keys />);
+    await user.selectOptions(screen.getByRole('combobox'), '2');
+    await user.click(screen.getByLabelText(/set as decryption key/i));
+    await user.selectOptions(screen.getByRole('combobox'), '99');
+    await user.type(screen.getByPlaceholderText(/paste pem/i), '-----BEGIN PGP PRIVATE KEY BLOCK-----');
+    await user.click(screen.getByRole('button', { name: /save to onlykey/i }));
+    expect(keyImportService.importPemKey).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ slotChoice: 99, setAsSignature: false, setAsDecryption: false }),
+    );
   });
 
   it('loads the chosen subkey from the picker', async () => {
